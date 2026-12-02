@@ -9,6 +9,8 @@ out
 .env
 .env.local
 .env.*.local
+*.env
+!.env.example
 .vite
 ludusavi/**
 !ludusavi/config.yaml
