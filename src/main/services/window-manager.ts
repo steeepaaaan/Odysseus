@@ -42,6 +42,7 @@ import { t } from "i18next";
 import { orderBy } from "lodash-es";
 import path from "node:path";
 import UserAgent from "user-agents";
+import { resolveHydraAuthBaseUrl } from "./hydra-auth-url";
 import { HydraApi } from "./hydra-api";
 import { logger } from "./logger";
 import {
@@ -1181,7 +1182,10 @@ export class WindowManager {
 
     if (!parentWindow || parentWindow.isDestroyed()) return;
 
-    const authUrl = `${import.meta.env.MAIN_VITE_AUTH_URL}${page}?${searchParams.toString()}`;
+    const authBaseUrl = resolveHydraAuthBaseUrl(
+      import.meta.env.MAIN_VITE_AUTH_URL
+    );
+    const authUrl = `${authBaseUrl}${page}?${searchParams.toString()}`;
 
     if (process.platform === "linux") {
       this.openLinuxAuthWindow(parentWindow, authUrl);
