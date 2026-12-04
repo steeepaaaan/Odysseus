@@ -1,6 +1,6 @@
 {
   "name": "odysseus-launcher",
-  "version": "4.4.2",
+  "version": "4.4.3",
   "description": "Odysseus",
   "main": "./out/main/index.js",
   "author": "Los Broxas",

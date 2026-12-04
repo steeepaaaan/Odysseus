@@ -67,6 +67,10 @@ export const backupsPath = path.join(SystemPath.getPath("userData"), "Backups");
 
 export const appVersion = app.getVersion() + (isStaging ? "-staging" : "");
 
+// User-facing display version only; keeps "-Odysseus" out of API User-Agent
+// headers and update/release URLs that use plain app.getVersion().
+export const appDisplayVersion = app.getVersion() + "-Odysseus";
+
 export const ASSETS_PATH = path.join(SystemPath.getPath("userData"), "Assets");
 
 export const THEMES_PATH = path.join(SystemPath.getPath("userData"), "themes");

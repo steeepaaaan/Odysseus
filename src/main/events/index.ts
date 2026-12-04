@@ -1,4 +1,9 @@
-import { appVersion, defaultDownloadsPath, isStaging } from "@main/constants";
+import {
+  appDisplayVersion,
+  appVersion,
+  defaultDownloadsPath,
+  isStaging,
+} from "@main/constants";
 import { ipcMain } from "electron";
 import { ScreenshotService } from "@main/services/screenshot";
 import {
@@ -38,6 +43,7 @@ import "./screenshot-input";
 
 ipcMain.handle("ping", () => "pong");
 ipcMain.handle("getVersion", () => appVersion);
+ipcMain.handle("getDisplayVersion", () => appDisplayVersion);
 ipcMain.handle("isStaging", () => isStaging);
 ipcMain.handle("getDefaultDownloadsPath", () => defaultDownloadsPath);
 ipcMain.handle("getScreenshotsPath", () =>

@@ -117,7 +117,7 @@ export function App() {
   const [version, setVersion] = useState("");
 
   useEffect(() => {
-    window.electron.getVersion().then(setVersion);
+    window.electron.getDisplayVersion().then(setVersion);
   }, []);
 
   const { showSuccessToast, showErrorToast, showWarningToast } = useToast();
