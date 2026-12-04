@@ -4,6 +4,26 @@
 
 Hydra Cloud provides cloud save backup/sync with conflict resolution. It works for PC games and emulator games (including memory cards). Requires an active Hydra subscription. Uses LevelDB for local state and the Hydra API for remote storage.
 
+## Odysseus fork: Google Drive backend
+
+The fork keeps the cloud-save engine documented below but replaces the remote
+transport with the user's own Google Drive. Google Drive is the default backend;
+`ODYSSEUS_CLOUD_BACKEND=hydra` opts back into the Hydra Cloud path.
+
+- `src/main/services/cloud-backend.ts` dispatches between Drive and Hydra while
+  preserving the existing snapshot/manifest contract.
+- `src/main/services/cloud-save-backend-adapter.ts` maps snapshots and blobs to
+  `appDataFolder/odysseus/cloud-saves/game-<shop>-<objectId>/snapshot.json` and
+  `appDataFolder/odysseus/blobs/<sha256>`.
+- `src/main/services/google-oauth.ts` handles the loopback OAuth flow, token
+  refresh and the stored auth record.
+- Upload, restore, conflict resolution and automatic sync continue to use the
+  files in `src/main/services/cloud-save/`; only the remote calls are routed
+  through the backend abstraction.
+
+Setup, verification and troubleshooting are documented in
+[`docs/google-drive-cloud-saves.md`](../docs/google-drive-cloud-saves.md).
+
 ## Core Directory
 
 `src/main/services/cloud-save/` — 197 files

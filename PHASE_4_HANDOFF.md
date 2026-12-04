@@ -188,3 +188,5 @@ Same as handoff: resolve Rust blocker, run `yarn build:unpack`, document known l
 
 - `scripts/test-drive-restore.mjs` — walks `odysseus/cloud-saves`, verifies blobs, optionally downloads/hashes a blob (`--download`) and verifies restored local files (`--verify-local`).
 - `scripts/cdp-eval.mjs` — evaluates JS in the running Electron renderer over CDP for packaged-app E2E checks.
+
+**Documentation:** setup, architecture, verification commands and troubleshooting are in [`docs/google-drive-cloud-saves.md`](docs/google-drive-cloud-saves.md).

@@ -14,6 +14,21 @@ Subscription enforcement happens on Hydra's servers (`validateOptions` in `src/m
 
 ---
 
+## Current Status (Dec 4 2026)
+
+Phases 0-4 are complete for the personal fork, and the Phase 5 build path is verified. Google Drive is the default cloud-save backend (`ODYSSEUS_CLOUD_BACKEND=google-drive`); setting `ODYSSEUS_CLOUD_BACKEND=hydra` restores the original Hydra Cloud path.
+
+- The Drive backend is implemented behind the existing cloud-save contract, so the sync, conflict-resolution and UI layers did not need to be rewritten.
+- The Phase 4 UI shows **Connect Google Drive** instead of the Hydra subscription paywall.
+- The packaged app builds and runs from `dist/win-unpacked/Odysseus.exe`.
+- Drive upload and restore were verified end-to-end against a real Google account. A restore bug that rejected Drive `accessToken` download entries was found and fixed, with a regression test.
+- Setup, architecture and verification steps are documented in [docs/google-drive-cloud-saves.md](../docs/google-drive-cloud-saves.md).
+- The original Hydra Cloud architecture remains documented in [06-hydra-cloud-saves.md](06-hydra-cloud-saves.md).
+
+Known limitations: achievement souvenirs remain Hydra-only, Google Drive API quotas apply, and the pre-existing Windows-only test failures documented in `PHASE_4_HANDOFF.md` are unrelated to cloud saves.
+
+---
+
 ## Phase 0: Setup & Side-by-Side Installation
 
 **Goal:** Your fork installs and runs next to official Hydra without conflicts.
@@ -53,7 +68,9 @@ Subscription enforcement happens on Hydra's servers (`validateOptions` in `src/m
 # Your own keys (fill in .env, never commit real values)
 GOOGLE_CLIENT_ID=your-google-client-id
 GOOGLE_CLIENT_SECRET=your-google-client-secret
-GOOGLE_REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
+GOOGLE_REDIRECT_URI=http://127.0.0.1:42813/oauth2callback
+# Optional: set to "hydra" to keep using Hydra Cloud.
+ODYSSEUS_CLOUD_BACKEND=google-drive
 ```
 
 ### Code usage
@@ -63,42 +80,33 @@ GOOGLE_REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
 
 ---
 
-## Phase 2: Google Drive Backend (Per-User Storage)
+## Phase 2: Google Drive Backend (Per-User Storage) — ✅ Complete
 
 **Goal:** Replace Hydra's cloud save API with each user's own Google Drive account.
 
-### New files to create
+### Implemented files
 
-| File                                              | Purpose                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------- |
-| `src/main/services/google-oauth.ts`               | OAuth2 flow: authorize, refresh tokens, store per-user        |
-| `src/main/services/google-drive.ts`               | Drive API wrapper: upload, download, list, delete files       |
-| `src/main/services/cloud-backend.ts`              | Abstraction layer: Hydra Cloud OR Google Drive (configurable) |
-| `src/main/services/cloud-save-backend-adapter.ts` | Translates Hydra's snapshot/anchor format to Drive files      |
+| File                                                       | Purpose                                                                     | Status |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- | ------ |
+| `src/main/services/google-oauth.ts`                        | OAuth2 loopback flow, token refresh, LevelDB auth record                    | ✅     |
+| `src/main/services/google-drive.ts`                        | Drive API wrapper: upload, download, list, delete, folder management        | ✅     |
+| `src/main/services/cloud-backend.ts`                       | Backend dispatch: Google Drive by default, Hydra when explicitly configured | ✅     |
+| `src/main/services/cloud-save-backend-adapter.ts`          | Maps the cloud-save snapshot/manifest/blob contract onto Drive files        | ✅     |
+| `src/main/events/cloud-save/google-drive.ts`               | IPC status/connect/disconnect events                                        | ✅     |
+| `src/renderer/src/hooks/use-cloud-save-backend-status.ts`  | Renderer status hook and `connect-drive` access action                      | ✅     |
+| `src/main/services/cloud-save/cloud-save-contract.ts`      | Shared snapshot validation; strips Drive `accessToken` before strict checks | ✅     |
+| `src/main/services/cloud-save/cloud-save-contract.test.ts` | Contract and Drive download-token regression tests                          | ✅     |
 
-### Files to modify
+### Design as implemented
 
-| File                                                          | Change                                                                                          |
-| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/main/services/cloud-save/upload-local-game-snapshot.ts`  | Replace `/profile/cloud-saves/prepare-snapshot` + presigned URL upload with Google Drive upload |
-| `src/main/services/cloud-save/restore-remote-snapshot.ts`     | Replace Hydra download URLs with Google Drive download                                          |
-| `src/main/services/cloud-save/sync-game-cloud-save.ts`        | Remove `assertCloudSaveSubscription()`; route through new backend                               |
-| `src/main/services/cloud-save/cloud-save-access.ts`           | Remove `SubscriptionRequiredError` throw (or make optional)                                     |
-| `src/main/services/cloud-sync.ts`                             | Remove `SubscriptionRequiredError` check                                                        |
-| `src/main/services/emulators/emulation-cloud-saves.ts`        | Remove `needsSubscription: true`; route to Google Drive                                         |
-| `src/main/services/achievements/grouped-souvenir-worker.ts`   | Remove subscription pause logic; upload souvenir images to Drive                                |
-| `src/main/services/achievements/achievement-image-service.ts` | Remove `needsSubscription: true`                                                                |
-| `src/main/services/achievements/merge-achievements.ts`        | Remove subscription gate                                                                        |
-| `src/main/events/user-preferences/update-user-preferences.ts` | Remove subscription check for emulator tracking                                                 |
-| `src/main/events/download-sources/add-download-source.ts`     | Remove subscription check                                                                       |
-| `src/main/events/download-sources/remove-download-source.ts`  | Remove subscription check                                                                       |
+The backend abstraction is the seam: the existing upload, restore, sync, conflict-resolution and UI code continue to call the same cloud-save contract, while `cloud-backend.ts` chooses Drive or Hydra. This avoided editing every Hydra API call site and kept Hydra Cloud available as a fallback.
 
-### Key design decisions
-
-- Each user authorizes their **own** Google account (no shared account)
-- Store Google refresh tokens in LevelDB (`levelKeys.userPreferences` or new sublevel)
-- Map Hydra `gameKey` → Google Drive file/folder ID
-- Rebuild snapshot hashing, sync anchors, and conflict resolution logic on top of Drive
+- Each user authorizes their **own** Google account (no shared account).
+- The app uses the non-sensitive `drive.appdata` scope, so it can only see files it created.
+- Refresh tokens are stored in the `google-drive-auth` LevelDB record, not in the snapshot files.
+- Drive layout: `appDataFolder/odysseus/cloud-saves/game-<shop>-<objectId>/snapshot.json`, with content-addressed blobs under `appDataFolder/odysseus/blobs/<sha256>`.
+- Snapshot hashing, sync anchors, conflict resolution and automatic sync remain the original Hydra logic; only the remote transport changed.
+- Achievement souvenirs remain Hydra-only; they were not converted to Drive.
 
 ---
 
@@ -120,22 +128,26 @@ GOOGLE_REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
 
 ---
 
-## Phase 4: UI Changes
+## Phase 4: UI Changes — ✅ Complete
 
 **Goal:** Remove paywall messaging for features now handled by your free backend.
 
-### Files to check
+### What changed
 
-- `src/renderer/src/pages/settings/` — Hydra Cloud subscription UI
-- `src/renderer/src/components/` — any "Pro" or "Subscribe" badges
-- `src/main/services/cloud-save/get-cloud-save-overview.ts` — update suggested action text
-- `src/main/constants.ts` — any paywall-related strings
+- Added the `"connect-drive"` access action alongside `"sign-in"`, `"paywall"` and `"open"`.
+- `cloud-save-v2-context.tsx`, `game-options-modal.tsx` and `cloud-saves-section.tsx` now show **Connect Google Drive** instead of the Hydra subscription lock when Drive is configured but not connected.
+- Added the `connect_google_drive` locale string.
+- Hydra Cloud remains selectable with `ODYSSEUS_CLOUD_BACKEND=hydra`, in which case the original paywall/sign-in behavior is preserved.
 
-### What to change
+### Files changed
 
-- Hide or disable "Subscribe to Hydra Cloud" buttons for cloud saves
-- Replace with "Connect Google Drive" UI
-- Update tooltip text accordingly
+- `src/renderer/src/hooks/use-cloud-save-backend-status.ts` (new)
+- `src/renderer/src/hooks/index.ts`
+- `src/renderer/src/pages/game-details/cloud-save-v2/cloud-save-v2-context.tsx`
+- `src/renderer/src/pages/game-details/modals/game-options-modal.tsx`
+- `src/renderer/src/pages/settings/emulation/cloud-saves-section.tsx`
+- `src/shared/cloud-save-access.ts`
+- `src/locales/en/translation.json`
 
 ---
 
@@ -161,13 +173,19 @@ yarn build:win
 
 ### Verification checklist
 
-- [ ] App launches as `Odysseus.exe`
-- [ ] Separate from official Hydra (side-by-side)
-- [ ] Login to Hydra free account works
-- [ ] Google Drive OAuth connects
-- [ ] Cloud save upload/download works via Drive
-- [ ] No hardcoded keys in source
-- [ ] `.env` is in `.gitignore`
+- [x] App launches as `Odysseus.exe` (`dist/win-unpacked/Odysseus.exe`, built Dec 4 2026)
+- [ ] Separate from official Hydra (side-by-side) — app identity is configured, but the final side-by-side install check was not repeated
+- [ ] Login to Hydra free account works — unchanged from upstream and not re-verified in the final session
+- [x] Google Drive OAuth connects (real account: `hrnakstepan417@gmail.com`)
+- [x] Cloud save upload/download works via Drive (snapshot `steam:379430` v1, 28 files, 140,052,540 bytes)
+- [x] Restore works end-to-end from the packaged app (`remote-ahead` → `synced`, 25 files written, 3 identical files skipped)
+- [x] Restored file hashes match the Drive manifest (28/28 verified independently)
+- [x] No hardcoded keys in source
+- [x] `.env` is in `.gitignore`
+- [x] `npm run typecheck:node` and `npm run typecheck:web` pass
+- [x] `cloud-save-contract.test.ts` passes (10/10)
+
+Detailed setup and test commands: [docs/google-drive-cloud-saves.md](../docs/google-drive-cloud-saves.md). The end-to-end evidence is recorded in [PHASE_4_HANDOFF.md](../PHASE_4_HANDOFF.md).
 
 ---
 
@@ -184,6 +202,6 @@ yarn build:win
 
 ---
 
-## Suggested First Step
+## Where to Start Now
 
-Start with **Phase 0** (side-by-side installation) and **Phase 1** (.env secrets). Once those work, pick **one** cloud-save file to rewrite (e.g., `upload-local-game-snapshot.ts`) and route it to Google Drive. Test locally before touching the rest.
+The implementation is complete. For setup on a new machine, follow [docs/google-drive-cloud-saves.md](../docs/google-drive-cloud-saves.md). For architecture context, read the backend seam in `src/main/services/cloud-backend.ts` and the Drive mapping in `src/main/services/cloud-save-backend-adapter.ts`. Use `ODYSSEUS_CLOUD_BACKEND=hydra` to compare behavior against the original Hydra Cloud path.
