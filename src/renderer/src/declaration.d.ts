@@ -98,6 +98,7 @@ import type {
   GameLauncherStatusPayload,
   CloudSaveAutomaticSyncModeChangedEvent,
   CloudSaveAutomaticSyncEvent,
+  CloudSaveBackendStatus,
   CloudSaveConflictResolution,
   RetroArchLocalBatteryCandidate,
   RetroArchLegacyBatteryCandidate,
@@ -201,6 +202,9 @@ declare global {
       objectId: string,
       shop: GameShop
     ) => Promise<CloudSaveV2FileDetails>;
+    getCloudSaveBackendStatus: () => Promise<CloudSaveBackendStatus>;
+    connectGoogleDrive: () => Promise<CloudSaveBackendStatus>;
+    disconnectGoogleDrive: () => Promise<void>;
     getRetroArchLocalBatteryCandidates: (
       objectId: string,
       shop: GameShop

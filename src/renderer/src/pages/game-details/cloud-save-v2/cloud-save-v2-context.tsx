@@ -12,7 +12,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   AuthPage,
-  getCloudSaveAccessAction,
   discCloudSaveWrongGameErrorCode,
   getCloudSaveEmulatorProvider,
   getDiscCloudSaveEmulatorProvider,
@@ -22,7 +21,11 @@ import {
 } from "@shared";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
 import { gameDetailsContext } from "@renderer/context";
-import { useToast, useUserDetails } from "@renderer/hooks";
+import {
+  useCloudSaveBackendStatus,
+  useToast,
+  useUserDetails,
+} from "@renderer/hooks";
 import { useSubscription } from "@renderer/hooks/use-subscription";
 import type {
   CloudSaveConflictResolution,
@@ -195,11 +198,8 @@ export function CloudSaveV2Provider({
     detailsContext;
   const game = gameOverride === undefined ? detailsContext.game : gameOverride;
   const isGameRunning = isGameRunningOverride ?? detailsContext.isGameRunning;
-  const cloudSaveAccessAction = getCloudSaveAccessAction(
-    Boolean(userDetails),
-    hasActiveSubscription
-  );
-  const canUseCloudSaves = cloudSaveAccessAction === "open";
+  const { connectGoogleDrive, cloudSaveAccessAction, canUseCloudSaves } =
+    useCloudSaveBackendStatus(Boolean(userDetails), hasActiveSubscription);
   const isV2Eligible = isCloudSaveV2Eligible(shop, game?.platform, objectId);
   const isRetroArchGame =
     getCloudSaveEmulatorProvider(shop, game?.platform) === "retroarch";
@@ -474,6 +474,10 @@ export function CloudSaveV2Provider({
       window.electron.openAuthWindow(AuthPage.SignIn);
       return;
     }
+    if (cloudSaveAccessAction === "connect-drive") {
+      void connectGoogleDrive();
+      return;
+    }
     if (cloudSaveAccessAction === "paywall") {
       showHydraCloudModal("backup");
       return;
@@ -484,6 +488,7 @@ export function CloudSaveV2Provider({
     setIsModalVisible(true);
   }, [
     cloudSaveAccessAction,
+    connectGoogleDrive,
     isV2Eligible,
     searchParams,
     setSearchParams,
@@ -659,13 +664,17 @@ export function CloudSaveV2Provider({
       window.electron.openAuthWindow(AuthPage.SignIn);
       return;
     }
+    if (cloudSaveAccessAction === "connect-drive") {
+      void connectGoogleDrive();
+      return;
+    }
     if (cloudSaveAccessAction === "paywall") {
       showHydraCloudModal("backup");
       return;
     }
     setWasOpenedFromLaunchConflict(false);
     setIsModalVisible(true);
-  }, [cloudSaveAccessAction, showHydraCloudModal]);
+  }, [cloudSaveAccessAction, connectGoogleDrive, showHydraCloudModal]);
 
   const handleSelectExecutable = () => {
     setIsModalVisible(false);
@@ -815,6 +824,8 @@ export function CloudSaveV2Provider({
       if (cloudSaveAccessAction !== "open") {
         if (cloudSaveAccessAction === "sign-in") {
           window.electron.openAuthWindow(AuthPage.SignIn);
+        } else if (cloudSaveAccessAction === "connect-drive") {
+          void connectGoogleDrive();
         } else {
           showHydraCloudModal("backup");
         }
@@ -1088,10 +1099,12 @@ export function CloudSaveV2Provider({
       setIsFileBrowserVisible(true);
     } else if (cloudSaveAccessAction === "sign-in") {
       window.electron.openAuthWindow(AuthPage.SignIn);
+    } else if (cloudSaveAccessAction === "connect-drive") {
+      void connectGoogleDrive();
     } else {
       showHydraCloudModal("backup");
     }
-  }, [cloudSaveAccessAction, showHydraCloudModal]);
+  }, [cloudSaveAccessAction, connectGoogleDrive, showHydraCloudModal]);
   const value = useMemo<CloudSaveV2ContextValue>(
     () => ({
       overview,

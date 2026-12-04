@@ -53,6 +53,8 @@ export const levelKeys = {
   cloudSaveEmulatorDestinations: "cloud-save-emulator-destinations",
   cloudSaveRetroArchBindings: "cloud-save-retroarch-bindings",
   cloudSavePendingDeletions: "cloud-save-pending-deletions",
+  googleDriveAuth: "google-drive-auth",
+  googleDriveFolders: "google-drive-folders",
   steamSyncRun: "steamSyncRun",
   chatNotificationCursor: "chatNotificationCursor", // Newest chat message already announced
   leaderboardNotificationsShown: "leaderboardNotificationsShown",

@@ -61,6 +61,7 @@ import type {
   GameLauncherStatusPayload,
   CloudSaveAutomaticSyncModeChangedEvent,
   CloudSaveAutomaticSyncEvent,
+  CloudSaveBackendStatus,
   CloudSaveConflictResolution,
   CloudSaveOverview,
   RetroArchLocalBatteryCandidate,
@@ -214,6 +215,14 @@ contextBridge.exposeInMainWorld("electron", {
       objectId,
       shop
     ) as Promise<CloudSaveV2FileDetails>,
+  getCloudSaveBackendStatus: () =>
+    ipcRenderer.invoke(
+      "getCloudSaveBackendStatus"
+    ) as Promise<CloudSaveBackendStatus>,
+  connectGoogleDrive: () =>
+    ipcRenderer.invoke("connectGoogleDrive") as Promise<CloudSaveBackendStatus>,
+  disconnectGoogleDrive: () =>
+    ipcRenderer.invoke("disconnectGoogleDrive") as Promise<void>,
   getRetroArchLocalBatteryCandidates: (objectId: string, shop: GameShop) =>
     ipcRenderer.invoke(
       "getRetroArchLocalBatteryCandidates",

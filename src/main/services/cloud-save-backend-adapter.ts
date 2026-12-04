@@ -44,6 +44,7 @@ import {
   type DriveFile,
 } from "./google-drive";
 import { logger } from "./logger";
+import { googleDriveAuth } from "./google-oauth";
 
 const APP_DATA_FOLDER = "appDataFolder";
 const ROOT_FOLDER = "odysseus";
@@ -576,6 +577,8 @@ export const getDriveRestoreDownloadUrls = async (
   );
   const urlByHash = new Map<string, string>();
 
+  const accessToken = await googleDriveAuth.getAccessToken();
+
   const files = await Promise.all(
     record.files.map(async (file) => {
       let downloadUrl = urlByHash.get(file.hash);
@@ -587,7 +590,7 @@ export const getDriveRestoreDownloadUrls = async (
         downloadUrl = await getDownloadUrl(blobId);
         urlByHash.set(file.hash, downloadUrl);
       }
-      return { ...file, downloadUrl };
+      return { ...file, downloadUrl, accessToken };
     })
   );
 

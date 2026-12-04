@@ -597,6 +597,7 @@ export interface ResolveRestoreTargetsResult {
 
 export interface RestoreDownloadUrlFile extends RestoreManifestFile {
   downloadUrl: string;
+  accessToken?: string;
 }
 
 export interface DownloadedRestoreFile extends RestoreManifestFile {

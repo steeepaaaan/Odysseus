@@ -2,12 +2,10 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import {
-  cloudSaveEmulatorDestinationsSublevel,
-  db,
-  levelKeys,
-} from "@main/level";
-import type { Game, RestoreManifestFile, User } from "@types";
+import { cloudSaveEmulatorDestinationsSublevel } from "@main/level";
+import type { Game, RestoreManifestFile } from "@types";
+
+import { getCloudSaveAccountId } from "./cloud-save-account";
 
 import {
   getEmulatorRestoreRules,
@@ -97,12 +95,9 @@ const bindingKey = async (
   rawPath: string,
   kind: EmulatorDestinationKind
 ) => {
-  const user = await db.get<string, User>(levelKeys.user, {
-    valueEncoding: "json",
-  });
-  if (!user?.id) throw new Error("cloud_save_user_required");
+  const accountId = await getCloudSaveAccountId();
   return JSON.stringify([
-    user.id,
+    accountId,
     game.shop,
     game.objectId,
     os.hostname(),

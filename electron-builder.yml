@@ -1,5 +1,5 @@
-appId: gg.hydralauncher.hydra
-productName: Hydra
+appId: com.steeepaaaan.odysseus
+productName: Odysseus
 beforePack: scripts/legendary-before-pack.cjs
 afterPack: scripts/legendary-after-pack.cjs
 afterSign: scripts/legendary-after-pack.cjs
@@ -42,7 +42,7 @@ asarUnpack:
   - node_modules/sharp/**
   - node_modules/@img/sharp-libvips-*/**
 win:
-  executableName: Hydra
+  executableName: Odysseus
   extraResources:
     - from: legendary/win32/${arch}
       to: legendary
@@ -134,7 +134,7 @@ linux:
   maintainer: electronjs.org
   category: Game
   mimeTypes:
-    - x-scheme-handler/hydralauncher
+    - x-scheme-handler/odysseus
 appImage:
   artifactName: ${name}-${version}.${ext}
 deb:

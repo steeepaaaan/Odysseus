@@ -1,4 +1,3 @@
-import { HydraApi } from "@main/services/hydra-api";
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
 import { Wine } from "@main/services/wine";
@@ -11,6 +10,7 @@ import type {
   ResolveRestoreTargetsResult,
 } from "@types";
 
+import { getCloudSaveRestoreManifest } from "../cloud-backend";
 import { NativeAddon } from "../native-addon";
 import { validateRestoreManifest } from "./cloud-save-contract";
 import { getCloudSaveGameContext } from "./cloud-save-game-context";
@@ -41,11 +41,7 @@ export const getRemoteSnapshotRestoreManifest = async (
   snapshot: RemoteSnapshotSummary | RemoteGameSnapshot
 ): Promise<RestoreManifestResponse> => {
   const manifest = validateRestoreManifest(
-    await HydraApi.get<unknown>(
-      "/profile/cloud-saves/snapshot-restore-manifest",
-      { snapshotId: snapshot.id },
-      { needsAuth: true, needsSubscription: true }
-    )
+    await getCloudSaveRestoreManifest(snapshot.id)
   );
   const totalSizeBytes = manifest.files.reduce(
     (total, file) => total + file.sizeBytes,

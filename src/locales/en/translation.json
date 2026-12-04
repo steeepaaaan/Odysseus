@@ -2727,7 +2727,8 @@
     "hydra_cloud": "Hydra Cloud",
     "hydra_cloud_feature_found": "You've just discovered a Hydra Cloud feature!",
     "learn_more": "Learn More",
-    "debrid_description": "Download up to 4x faster with Nimbus"
+    "debrid_description": "Download up to 4x faster with Nimbus",
+    "connect_google_drive": "Connect Google Drive"
   },
   "game_launcher": {
     "launching": "Launching...",

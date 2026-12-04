@@ -218,7 +218,11 @@ export const validateRestoreDownloadUrls = (
       throw new Error("Duplicate restore download URL file");
     }
     seenIds.add(key);
-    return { ...snapshotFile, downloadUrl };
+    return {
+      ...snapshotFile,
+      downloadUrl,
+      ...(typeof item.accessToken === "string" && { accessToken: item.accessToken }),
+    };
   });
 };
 

@@ -212,6 +212,7 @@ type HydraNativeModule = {
     hash: string,
     expectedSizeBytes: number,
     downloadUrl: string,
+    accessToken: string,
     tempRoot: string
   ) => Promise<string>;
   verifyDownloadedRestoreFile: (
@@ -738,6 +739,7 @@ export class NativeAddon {
     hash: string,
     expectedSizeBytes: number,
     downloadUrl: string,
+    accessToken: string,
     tempRoot: string
   ) {
     return this.load().downloadRestoreBlobToTemp(
@@ -745,6 +747,7 @@ export class NativeAddon {
       hash,
       expectedSizeBytes,
       downloadUrl,
+      accessToken,
       tempRoot
     );
   }

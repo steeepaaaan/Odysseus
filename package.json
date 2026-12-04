@@ -1,7 +1,7 @@
 {
-  "name": "hydralauncher",
+  "name": "odysseus-launcher",
   "version": "4.4.2",
-  "description": "Hydra",
+  "description": "Odysseus",
   "main": "./out/main/index.js",
   "author": "Los Broxas",
   "repository": {

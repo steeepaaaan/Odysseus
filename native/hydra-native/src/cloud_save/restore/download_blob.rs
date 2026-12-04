@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use napi::bindgen_prelude::Error;
 use napi_derive::napi;
+use reqwest::header;
 use tokio::io::AsyncWriteExt;
 
 use crate::cloud_save::http::blob_http_client;
@@ -34,12 +35,14 @@ fn download_error(stage: &str, error: reqwest::Error) -> String {
 async fn download_blob(
     client: &reqwest::Client,
     download_url: String,
+    access_token: &str,
     expected_size: u64,
     final_path: &Path,
     partial_path: &Path,
 ) -> Result<(), String> {
     let mut response = client
         .get(download_url)
+        .header(header::AUTHORIZATION, format!("Bearer {access_token}"))
         .send()
         .await
         .map_err(|error| download_error("Failed to download restore blob", error))?
@@ -108,6 +111,7 @@ pub async fn download_restore_blob_to_temp(
     hash: String,
     expected_size_bytes: f64,
     download_url: String,
+    access_token: String,
     temp_root: String,
 ) -> napi::Result<String> {
     validate_path_component(&snapshot_id).map_err(Error::from_reason)?;
@@ -122,6 +126,7 @@ pub async fn download_restore_blob_to_temp(
     if let Err(error) = download_blob(
         client,
         download_url,
+        &access_token,
         expected_size_bytes as u64,
         &final_path,
         &partial_path,
@@ -201,6 +206,7 @@ mod tests {
             hash.clone(),
             4.0,
             url,
+            "test_token".to_string(),
             directory.path().display().to_string(),
         )
         .await
@@ -228,6 +234,7 @@ mod tests {
             hash.clone(),
             10.0,
             truncated,
+            "test_token".to_string(),
             directory.path().display().to_string(),
         )
         .await
@@ -245,6 +252,7 @@ mod tests {
             hash,
             0.0,
             rejected,
+            "test_token".to_string(),
             directory.path().display().to_string(),
         )
         .await
@@ -265,6 +273,7 @@ mod tests {
             hash.clone(),
             3.0,
             declared,
+            "test_token".to_string(),
             directory.path().display().to_string(),
         )
         .await
@@ -280,6 +289,7 @@ mod tests {
             hash.clone(),
             4.0,
             streamed,
+            "test_token".to_string(),
             directory.path().display().to_string(),
         )
         .await
@@ -310,6 +320,7 @@ mod tests {
         let error = download_blob(
             &client,
             stalled_server().await,
+            "test_token",
             4,
             &final_path,
             &partial_path,

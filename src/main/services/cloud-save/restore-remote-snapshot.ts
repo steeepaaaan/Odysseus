@@ -1,4 +1,4 @@
-import { isAxiosError } from "axios";
+﻿import { isAxiosError } from "axios";
 
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
@@ -194,7 +194,7 @@ export const restoreRemoteSnapshot = async (
   versionChangeAttempt = 0,
   assertEnvironmentCurrent?: () => Promise<void>
 ): Promise<RestoreRemoteSnapshotResult> => {
-  assertCloudSaveSubscription();
+  await assertCloudSaveSubscription();
 
   const emitProgress = (
     stage: RestoreProgressPayload["stage"],

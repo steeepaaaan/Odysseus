@@ -1,17 +1,25 @@
 import { isAxiosError } from "axios";
 
+const TRANSPORT_ERROR_PATTERN =
+  /Request failed with|ECONN|ETIMEDOUT|timeout|socket hang up|fetch failed|EAI_AGAIN|ENOTFOUND|EPIPE/i;
+
 export const isCloudSaveCommitTransportFailure = (error: unknown) =>
   (isAxiosError(error) && !error.response) ||
   (!isAxiosError(error) &&
     error instanceof Error &&
-    /Request failed with|ECONN|ETIMEDOUT|timeout|socket hang up/i.test(
-      error.message
-    ));
+    TRANSPORT_ERROR_PATTERN.test(error.message));
+
+const REPREPARE_ERROR_TOKENS = [
+  "cloud_save_upload_url_expired",
+  "cloud_save_pending_snapshot_expired",
+  "cloud_save_pending_snapshot_incomplete",
+  "cloud_save_pending_snapshot_not_found",
+];
 
 export const shouldReprepareCloudSaveSnapshot = (error: unknown) => {
   if (
     error instanceof Error &&
-    error.message.includes("cloud_save_upload_url_expired")
+    REPREPARE_ERROR_TOKENS.some((token) => error.message.includes(token))
   ) {
     return true;
   }
@@ -25,7 +33,9 @@ export const shouldReprepareCloudSaveSnapshot = (error: unknown) => {
 };
 
 export const shouldRetryCloudSaveConflict = (error: unknown, attempt: number) =>
-  attempt === 0 && isAxiosError(error) && error.response?.status === 409;
+  attempt === 0 &&
+  ((isAxiosError(error) && error.response?.status === 409) ||
+    (error instanceof Error && error.message.includes("cloud_save_conflict")));
 
 export const shouldRetryCloudSaveStateChange = (attempt: number) =>
   attempt === 0;

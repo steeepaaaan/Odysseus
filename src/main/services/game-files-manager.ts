@@ -1166,7 +1166,7 @@ export class GameFilesManager {
       objectId: this.objectId,
     });
 
-    return `hydralauncher://run?${query.toString()}`;
+    return `odysseus://run?${query.toString()}`;
   }
 
   private quoteLinuxExecArg(value: string) {

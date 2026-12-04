@@ -11,7 +11,6 @@ import { Modal, SteamUninstallModal } from "@renderer/components";
 import {
   formatBytes,
   GAMEMODE_SITE_URL,
-  getCloudSaveAccessAction,
   getGameExecutableFilters,
   getGameCatalogueIdentity,
   getRemoveFilesTarget,
@@ -35,6 +34,7 @@ import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
 import { DeleteGameModal } from "@renderer/pages/downloads/delete-game-modal";
 import {
   useAppSelector,
+  useCloudSaveBackendStatus,
   useDownload,
   useGameCollections,
   useIsNonSteamExecutable,
@@ -264,10 +264,8 @@ export function GameOptionsModal({
   const { userDetails, hasActiveSubscription } = useUserDetails();
   const { artifacts } = useContext(cloudSyncContext);
   const { showHydraCloudModal } = useSubscription();
-  const cloudSaveAccessAction = getCloudSaveAccessAction(
-    Boolean(userDetails),
-    hasActiveSubscription
-  );
+  const { cloudSaveAccessAction, connectGoogleDrive } =
+    useCloudSaveBackendStatus(Boolean(userDetails), hasActiveSubscription);
   const cloudSaveSettings = getCloudSaveVisibility(
     game.shop,
     game.platform
@@ -1097,12 +1095,21 @@ export function GameOptionsModal({
 
     if (
       isRequestedCloudCategoryAvailable &&
+      cloudSaveAccessAction === "connect-drive"
+    ) {
+      void connectGoogleDrive();
+      return;
+    }
+
+    if (
+      isRequestedCloudCategoryAvailable &&
       cloudSaveAccessAction === "paywall"
     ) {
       showHydraCloudModal("backup");
     }
   }, [
     cloudSaveAccessAction,
+    connectGoogleDrive,
     initialCategory,
     showDownloadSettings,
     showCloudSaveV2Settings,
@@ -1146,7 +1153,9 @@ export function GameOptionsModal({
       (category === "hydra_cloud" || category === "hydra_cloud_legacy") &&
       cloudSaveAccessAction !== "open"
     ) {
-      if (cloudSaveAccessAction === "paywall") {
+      if (cloudSaveAccessAction === "connect-drive") {
+        void connectGoogleDrive();
+      } else if (cloudSaveAccessAction === "paywall") {
         showHydraCloudModal("backup");
       }
       return;

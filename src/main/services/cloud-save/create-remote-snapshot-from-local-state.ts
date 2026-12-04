@@ -1,7 +1,5 @@
-import { HydraApi } from "@main/services/hydra-api";
 import type {
   CloudSaveUploadProgress,
-  CommitSnapshotRequest,
   CommitSnapshotResponse,
   GameShop,
   LocalGameSnapshotContext,
@@ -9,6 +7,7 @@ import type {
   SnapshotFile,
 } from "@types";
 
+import { commitCloudSaveSnapshot } from "../cloud-backend";
 import { buildCloudSaveAggregateHash } from "./snapshot-aggregate-hash";
 import { assertCloudSaveV2Eligible } from "./assert-cloud-save-executable";
 import { buildLocalGameSnapshotContext } from "./build-local-game-snapshot";
@@ -16,16 +15,9 @@ import { getCloudSaveCustomPathBindings } from "./custom-path-store";
 import { cloudSaveCustomPathContextFromPathContext } from "./custom-path";
 import { getEmulatorSaveProvider } from "./emulator-save-provider";
 import { assertEmulatorDiscIdentity } from "./emulator-disc-identity.js";
-import {
-  CLOUD_SAVE_HASH_PATTERN,
-  cloudSaveFileKey,
-  isNonEmptyString,
-} from "./cloud-save-contract";
+import { cloudSaveFileKey } from "./cloud-save-contract";
 import { saveCloudSaveSyncAnchor } from "./sync-anchor";
-import {
-  isCloudSaveCommitTransportFailure,
-  shouldReprepareCloudSaveSnapshot,
-} from "./snapshot-retry-policy";
+import { shouldReprepareCloudSaveSnapshot } from "./snapshot-retry-policy";
 import {
   uploadLocalGameSnapshot,
   type PrepareLocalSnapshotOptions,
@@ -46,59 +38,6 @@ const resolveCreateRemoteSnapshotOptions = (
 ) => {
   if (options !== undefined) return options;
   return { baseVersion: 0 };
-};
-
-const validateCommitResponse = (value: unknown): CommitSnapshotResponse => {
-  if (!value || typeof value !== "object") {
-    throw new Error("Invalid commit snapshot response");
-  }
-  const response = value as Record<string, unknown>;
-  if (
-    Object.keys(response).some(
-      (key) =>
-        ![
-          "snapshotId",
-          "version",
-          "fileCount",
-          "totalSizeBytes",
-          "aggregateHash",
-        ].includes(key)
-    ) ||
-    !isNonEmptyString(response.snapshotId) ||
-    typeof response.version !== "number" ||
-    !Number.isSafeInteger(response.version) ||
-    response.version < 1 ||
-    typeof response.fileCount !== "number" ||
-    !Number.isSafeInteger(response.fileCount) ||
-    response.fileCount < 0 ||
-    typeof response.totalSizeBytes !== "number" ||
-    !Number.isSafeInteger(response.totalSizeBytes) ||
-    response.totalSizeBytes < 0 ||
-    !isNonEmptyString(response.aggregateHash) ||
-    !CLOUD_SAVE_HASH_PATTERN.test(response.aggregateHash)
-  ) {
-    throw new Error("Invalid commit snapshot response");
-  }
-  return value as CommitSnapshotResponse;
-};
-
-const commitPendingSnapshot = async (pendingSnapshotId: string) => {
-  let response: unknown;
-  const request: CommitSnapshotRequest = { pendingSnapshotId };
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      response = await HydraApi.post<unknown>(
-        "/profile/cloud-saves/commit-snapshot",
-        request,
-        { needsAuth: true, needsSubscription: true }
-      );
-      break;
-    } catch (error) {
-      if (attempt === 0 && isCloudSaveCommitTransportFailure(error)) continue;
-      throw error;
-    }
-  }
-  return validateCommitResponse(response);
 };
 
 export const createRemoteSnapshotFromLocalState = async (
@@ -152,7 +91,7 @@ export const createRemoteSnapshotFromLocalState = async (
       );
       if (!upload.pendingSnapshotId) return null;
       await resolvedOptions.assertEnvironmentCurrent?.();
-      committed = await commitPendingSnapshot(upload.pendingSnapshotId);
+      committed = await commitCloudSaveSnapshot(upload.pendingSnapshotId);
       break;
     } catch (error) {
       if (prepareAttempt === 0 && shouldReprepareCloudSaveSnapshot(error))

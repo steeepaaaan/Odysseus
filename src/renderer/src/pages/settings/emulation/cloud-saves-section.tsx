@@ -20,7 +20,12 @@ import {
   getSkuRegionFlag,
   getSkuRegionFromSaveIdentity,
 } from "@renderer/helpers";
-import { useToast, useUserDetails } from "@renderer/hooks";
+import { AuthPage } from "@shared";
+import {
+  useCloudSaveBackendStatus,
+  useToast,
+  useUserDetails,
+} from "@renderer/hooks";
 import { useCloudConnector } from "@renderer/hooks/use-cloud-connector";
 import { useSubscription } from "@renderer/hooks/use-subscription";
 import type {
@@ -52,8 +57,10 @@ export function CloudSavesSection({ config, refreshKey }: Readonly<Props>) {
   const { t } = useTranslation("settings");
   const { t: tHydraCloud } = useTranslation("hydra_cloud");
   const { showSuccessToast } = useToast();
-  const { hasActiveSubscription } = useUserDetails();
+  const { userDetails, hasActiveSubscription } = useUserDetails();
   const { showHydraCloudModal } = useSubscription();
+  const { cloudSaveAccessAction, canUseCloudSaves, connectGoogleDrive } =
+    useCloudSaveBackendStatus(Boolean(userDetails), hasActiveSubscription);
   const platforms = useMemo<EmulationSavePlatform[]>(
     () =>
       config.system === "dolphin"
@@ -71,7 +78,7 @@ export function CloudSavesSection({ config, refreshKey }: Readonly<Props>) {
   const { stageRef, consoleRef, gridRef, connector } = useCloudConnector(saves);
 
   const load = useCallback(async () => {
-    if (!hasActiveSubscription) {
+    if (!canUseCloudSaves) {
       setSaves([]);
       return;
     }
@@ -86,7 +93,7 @@ export function CloudSavesSection({ config, refreshKey }: Readonly<Props>) {
     } finally {
       setRefreshing(false);
     }
-  }, [hasActiveSubscription, platforms]);
+  }, [canUseCloudSaves, platforms]);
 
   useEffect(() => {
     load();
@@ -100,7 +107,7 @@ export function CloudSavesSection({ config, refreshKey }: Readonly<Props>) {
     load();
   }, [deleteFor, showSuccessToast, t, load]);
 
-  if (!hasActiveSubscription) {
+  if (!canUseCloudSaves) {
     return (
       <section className="emulator-detail__section emulator-detail__cloud-section">
         <header className="emulator-detail__section-header">
@@ -146,13 +153,26 @@ export function CloudSavesSection({ config, refreshKey }: Readonly<Props>) {
             <p className="emulator-detail__cloud-locked-title">
               {tHydraCloud("hydra_cloud_feature_found")}
             </p>
-            <Button
-              theme="outline"
-              onClick={() => showHydraCloudModal("backup")}
-            >
-              <HydraIcon className="emulator-detail__cloud-locked-hydra" />
-              <span>{tHydraCloud("learn_more")}</span>
-            </Button>
+            {cloudSaveAccessAction === "sign-in" ? (
+              <Button
+                theme="outline"
+                onClick={() => window.electron.openAuthWindow(AuthPage.SignIn)}
+              >
+                <span>{tHydraCloud("sign_in")}</span>
+              </Button>
+            ) : cloudSaveAccessAction === "connect-drive" ? (
+              <Button theme="outline" onClick={() => void connectGoogleDrive()}>
+                <span>{tHydraCloud("connect_google_drive")}</span>
+              </Button>
+            ) : (
+              <Button
+                theme="outline"
+                onClick={() => showHydraCloudModal("backup")}
+              >
+                <HydraIcon className="emulator-detail__cloud-locked-hydra" />
+                <span>{tHydraCloud("learn_more")}</span>
+              </Button>
+            )}
           </div>
         </div>
       </section>

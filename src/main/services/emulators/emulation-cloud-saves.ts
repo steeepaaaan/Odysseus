@@ -2,6 +2,14 @@ import os from "node:os";
 
 import axios from "axios";
 
+import {
+  deleteDriveEmulationSave,
+  downloadDriveEmulationSaveBytes,
+  listDriveEmulationSaves,
+  updateDriveEmulationSave,
+  uploadDriveEmulationSave,
+} from "@main/services/cloud-save-backend-adapter";
+import { getCloudSaveBackendKind } from "@main/services/cloud-backend";
 import { HydraApi } from "@main/services/hydra-api";
 import type {
   EmulationCloudSave,
@@ -57,6 +65,10 @@ export interface UploadEmulationSaveInput {
 export const uploadEmulationSave = async (
   input: UploadEmulationSaveInput
 ): Promise<EmulationCloudSave> => {
+  if (getCloudSaveBackendKind() === "google-drive") {
+    return uploadDriveEmulationSave(input);
+  }
+
   const hasShop = Boolean(input.shop && input.objectId);
   const { id, uploadUrl } = await HydraApi.post<{
     id: string;
@@ -98,6 +110,10 @@ export const listEmulationSaves = async (
   emulator: EmulationSaveEmulator,
   objectId?: string | null
 ): Promise<EmulationCloudSave[]> => {
+  if (getCloudSaveBackendKind() === "google-drive") {
+    return listDriveEmulationSaves(platform, emulator, objectId);
+  }
+
   const response = await HydraApi.get<EmulationCloudSave[]>(
     "/profile/emulation-saves",
     {
@@ -115,6 +131,10 @@ export const listEmulationSaves = async (
 export const downloadEmulationSaveBytes = async (
   id: string
 ): Promise<Buffer> => {
+  if (getCloudSaveBackendKind() === "google-drive") {
+    return downloadDriveEmulationSaveBytes(id);
+  }
+
   const { downloadUrl } = await HydraApi.post<{ downloadUrl: string }>(
     `/profile/emulation-saves/${id}/download-url`,
     undefined,
@@ -127,6 +147,10 @@ export const downloadEmulationSaveBytes = async (
 };
 
 export const deleteEmulationSave = async (id: string): Promise<void> => {
+  if (getCloudSaveBackendKind() === "google-drive") {
+    return deleteDriveEmulationSave(id);
+  }
+
   await HydraApi.delete(`/profile/emulation-saves/${id}`, SUB);
 };
 
@@ -134,6 +158,10 @@ export const updateEmulationSave = async (
   id: string,
   body: { label?: string | null; metadata?: Record<string, unknown> | null }
 ): Promise<EmulationCloudSave> => {
+  if (getCloudSaveBackendKind() === "google-drive") {
+    return updateDriveEmulationSave(id, body);
+  }
+
   return HydraApi.put<EmulationCloudSave>(
     `/profile/emulation-saves/${id}`,
     body,

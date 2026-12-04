@@ -1,4 +1,3 @@
-import { HydraApi } from "@main/services/hydra-api";
 import { SystemPath } from "@main/services/system-path";
 import type {
   DownloadedRestoreFile,
@@ -6,6 +5,7 @@ import type {
   RestoreManifestFile,
 } from "@types";
 
+import { getCloudSaveDownloadUrls } from "../cloud-backend";
 import { NativeAddon } from "../native-addon";
 import {
   cloudSaveFileKey,
@@ -24,11 +24,7 @@ export const downloadRemoteSnapshotToTemp = async (
 ): Promise<DownloadedRestoreFile[]> => {
   if (requestedFiles?.length === 0) return [];
   const files = validateRestoreDownloadUrls(
-    await HydraApi.get<unknown>(
-      "/profile/cloud-saves/snapshot-download-urls",
-      { snapshotId },
-      { needsAuth: true, needsSubscription: true }
-    )
+    await getCloudSaveDownloadUrls(snapshotId)
   );
   const requestedById = requestedFiles
     ? new Map(
@@ -74,6 +70,7 @@ export const downloadRemoteSnapshotToTemp = async (
         file.hash,
         file.sizeBytes,
         file.downloadUrl,
+        file.accessToken ?? "",
         tempRoot
       );
       return { key: JSON.stringify([file.hash, file.sizeBytes]), tempPath };

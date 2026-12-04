@@ -1,4 +1,8 @@
-export type CloudSaveAccessAction = "sign-in" | "paywall" | "open";
+export type CloudSaveAccessAction =
+  | "sign-in"
+  | "connect-drive"
+  | "paywall"
+  | "open";
 
 export const getCloudSaveAccessAction = (
   isAuthenticated: boolean,
