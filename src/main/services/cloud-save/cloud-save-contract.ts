@@ -221,7 +221,9 @@ export const validateRestoreDownloadUrls = (
     return {
       ...snapshotFile,
       downloadUrl,
-      ...(typeof item.accessToken === "string" && { accessToken: item.accessToken }),
+      ...(typeof item.accessToken === "string" && {
+        accessToken: item.accessToken,
+      }),
     };
   });
 };
