@@ -163,3 +163,28 @@ Mon Nov 30 2026
 ### Remaining Priorities
 
 Same as handoff: resolve Rust blocker, run `yarn build:unpack`, document known limitations. OAuth E2E needs credentials.
+
+---
+
+## ✅ Google Drive Restore E2E (Fri Dec 04 2026)
+
+**Environment:** packaged `dist\win-unpacked\Odysseus.exe`, `ODYSSEUS_CLOUD_BACKEND=google-drive`, connected as `hrnakstepan417@gmail.com`.
+
+**Test:** deleted `C:\Users\admin\Saved Games\kingdomcome` (local save folder), then ran the app's `syncGameCloudSaveFromModal` restore path.
+
+**Result:**
+
+- Initial state `remote-ahead` (`suggestedAction: "restore"`) → final state `synced`.
+- Action `restore`: 25 files downloaded and written, 3 identical INI files skipped.
+- Remote snapshot `steam:379430` v1: 28 files, 140,052,540 bytes, 28 blobs.
+- Independent verification: all 28 local files match the Drive manifest SHA-256 hashes.
+
+**Bug found and fixed:**
+
+- `validateRestoreDownloadUrls` rejected the Google Drive `accessToken` field returned by `getDriveRestoreDownloadUrls` (`Invalid Cloud Save snapshot file`). It now strips `downloadUrl` and `accessToken` before strict snapshot-file validation and re-attaches the token for the native downloader.
+- Regression test added in `cloud-save-contract.test.ts`.
+
+**Verification tooling:**
+
+- `scripts/test-drive-restore.mjs` — walks `odysseus/cloud-saves`, verifies blobs, optionally downloads/hashes a blob (`--download`) and verifies restored local files (`--verify-local`).
+- `scripts/cdp-eval.mjs` — evaluates JS in the running Electron renderer over CDP for packaged-app E2E checks.
