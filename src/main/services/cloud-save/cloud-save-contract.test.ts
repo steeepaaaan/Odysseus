@@ -96,6 +96,13 @@ describe("Cloud Save launcher API contract", () => {
       steamFile,
       emulatorState,
     ]);
+    const steamFileWithAccessToken = {
+      ...steamFile,
+      accessToken: "ya29.drive-access-token",
+    };
+    assert.deepEqual(validateRestoreDownloadUrls([steamFileWithAccessToken]), [
+      steamFileWithAccessToken,
+    ]);
     assert.throws(() =>
       validateRestoreDownloadUrls([{ ...emulatorState, unknown: true }])
     );

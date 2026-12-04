@@ -200,7 +200,10 @@ export const validateRestoreDownloadUrls = (
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       throw new Error("Invalid restore download URL file");
     }
-    const { downloadUrl, ...snapshotValue } = item as Record<string, unknown>;
+    const { downloadUrl, accessToken, ...snapshotValue } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof downloadUrl !== "string" || !downloadUrl) {
       throw new Error("Invalid restore download URL file");
     }
@@ -221,8 +224,8 @@ export const validateRestoreDownloadUrls = (
     return {
       ...snapshotFile,
       downloadUrl,
-      ...(typeof item.accessToken === "string" && {
-        accessToken: item.accessToken,
+      ...(typeof accessToken === "string" && {
+        accessToken,
       }),
     };
   });
