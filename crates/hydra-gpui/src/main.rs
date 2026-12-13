@@ -393,6 +393,18 @@ fn main() {
             services::steam_sessions::init();
             services::achievements::init(cx);
             services::cloud_saves::init();
+            // Odysseus fork: Google Drive cloud backend (optional; requires
+            // GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the environment).
+            if let (Ok(client_id), Ok(client_secret)) = (
+                std::env::var("GOOGLE_CLIENT_ID"),
+                std::env::var("GOOGLE_CLIENT_SECRET"),
+            ) {
+                services::google_drive::init(
+                    app::core().db.clone(),
+                    client_id,
+                    client_secret,
+                );
+            }
             services::achievement_export::init();
             services::save_stats::init();
             services::classics::install(cx);

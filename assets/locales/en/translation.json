@@ -2256,7 +2256,14 @@
     "browser_notifications_blocked": "This browser blocks notifications for Hydra. Allow them in the site settings of your browser.",
     "start_page": "Start page",
     "open_on_library_page": "Open Hydra on the Library page",
-    "open_friends_panel_on_open": "Open the friends panel when Hydra opens"
+    "open_friends_panel_on_open": "Open the friends panel when Hydra opens",
+    "google_drive": "Google Drive",
+    "google_drive_status_connected": "Connected",
+    "google_drive_description": "Store game saves, achievements, download sources, custom artwork, emulation saves, and Linux capture sessions in your own Google Drive instead of Hydra Cloud.",
+    "google_drive_connected_description": "Game data backs up to your Google Drive appData folder (app-only access).",
+    "google_drive_not_configured": "Google Drive credentials are not configured in this build.",
+    "google_drive_note": "Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the environment. The app requests drive.appdata scope (non-sensitive): it only sees files it created.",
+    "integration_connecting": "Connecting..."
   },
   "notifications": {
     "download_complete": "Download complete",

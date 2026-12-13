@@ -43,6 +43,7 @@ pub mod game_shortcuts;
 pub mod game_transfer;
 pub mod games;
 pub mod gamification;
+pub mod google_drive;
 pub mod help;
 #[cfg_attr(target_os = "linux", path = "hoster_browser/linux.rs")]
 pub mod hoster_browser;

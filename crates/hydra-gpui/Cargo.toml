@@ -53,6 +53,8 @@ hydra-epic = { path = "../hydra-epic" }
 hydra-capture = { path = "../hydra-capture" }
 # the auto-updater: feed, verified download, install
 hydra-update = { path = "../hydra-update" }
+# Odysseus fork: Google Drive cloud backend
+hydra-google-drive = { path = "../hydra-google-drive" }
 uuid = { version = "1", features = ["v4"] }
 
 image.workspace = true

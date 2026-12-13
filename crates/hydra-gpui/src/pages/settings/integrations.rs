@@ -23,11 +23,171 @@ use crate::components::button::{ButtonTheme, button};
 use crate::components::modal::{self, Confirm};
 use crate::components::skeleton::skeleton;
 use crate::components::toast;
+use crate::services::google_drive;
 use crate::services::prefs;
 use crate::theme::{self, hex, white};
 use crate::ui_thread;
 
-const RA_USER_PIC_URL: &str = "https://media.retroachievements.org/UserPic";
+const RA_USER_PIC_URL: &str = "https://media.retroachievements.org/Userpic";
+
+/// Google Drive connection state for the integrations card.
+#[derive(Default)]
+struct GoogleDrive {
+    connected: bool,
+    connecting: bool,
+}
+
+/// The Google Drive client ID / secret come from the environment; the card
+/// only shows when they are configured.
+fn google_drive_configured() -> bool {
+    std::env::var("GOOGLE_CLIENT_ID").is_ok() && std::env::var("GOOGLE_CLIENT_SECRET").is_ok()
+}
+
+/// Connect to Google Drive: start the device flow, poll for approval, save
+/// the tokens. Runs on a background thread so the UI never blocks.
+fn google_drive_connect(cx: &mut App) {
+    if !google_drive_configured() {
+        toast::error("Google Drive credentials are not configured", cx);
+        return;
+    }
+    update(cx, |s, _| s.google_drive.connecting = true);
+    // app::core() is UI-thread only: capture the db handle before the
+    // background thread.
+    let db = crate::app::db();
+    ui_thread::spawn(
+        "google-drive-connect",
+        move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .thread_name("google-drive-connect")
+                .enable_all()
+                .build()
+                .expect("google drive connect runtime");
+            let client_id = std::env::var("GOOGLE_CLIENT_ID").unwrap_or_default();
+            rt.block_on(async move {
+                let mut flow =
+                    hydra_google_drive::oauth::DeviceFlow::start(&client_id)
+                        .await
+                        .map_err(|e| format!("{e}"))?;
+                let user_code = flow.user_code().to_string();
+                let url = flow.verification_url().to_string();
+                let interval = flow.interval();
+                let deadline =
+                    std::time::Instant::now() + std::time::Duration::from_secs(flow.expires_in());
+                loop {
+                    match flow.poll().await {
+                        Ok(Some(tokens)) => {
+                            let expires_at = (chrono::Utc::now()
+                                + chrono::Duration::seconds(tokens.expires_in as i64))
+                            .to_rfc3339();
+                            hydra_google_drive::token::TokenStore::new(db.clone())
+                                .save(&hydra_google_drive::token::DriveTokens {
+                                    access_token: tokens.access_token.clone(),
+                                    refresh_token: tokens.refresh_token,
+                                    expires_at,
+                                });
+                            let _ = db.put("googleDriveConnected", &true);
+                            return Ok((user_code, url, tokens.access_token));
+                        }
+                        Ok(None) => {
+                            if std::time::Instant::now() > deadline {
+                                return Err(
+                                    "device code expired before you approved it".into(),
+                                );
+                            }
+                            tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
+                        }
+                        Err(e) => return Err(format!("{e}")),
+                    }
+                }
+            })
+        },
+        |result, cx| {
+            update(cx, |s, _| s.google_drive.connecting = false);
+            match result {
+                Ok((_user_code, _url, _token)) => {
+                    update(cx, |s, _| s.google_drive.connected = true);
+                    google_drive::on_connect(cx);
+                    toast::success("Connected to Google Drive", cx);
+                }
+                Err(error) => {
+                    log::error!("Google Drive connect: {error}");
+                    toast::error(format!("Google Drive: {error}"), cx);
+                }
+            }
+        },
+    );
+}
+
+/// Disconnect from Google Drive: clear tokens and the connected flag.
+fn google_drive_disconnect(cx: &mut App) {
+    google_drive::disconnect();
+    update(cx, |s, _| s.google_drive.connected = false);
+    google_drive::on_disconnect(cx);
+    toast::success("Disconnected from Google Drive", cx);
+}
+
+/// The Google Drive integration card: connect / disconnect and backend note.
+fn google_drive_card(s: &Integrations) -> Card {
+    let connected = s.google_drive.connected;
+    let connecting = s.google_drive.connecting;
+    let (status, tone) = if connected {
+        (t("google_drive_status_connected"), Tone::Success)
+    } else {
+        (t("integration_status_not_connected"), Tone::Neutral)
+    };
+    let mut actions = Vec::new();
+    if connecting {
+        actions.push(action(
+            "connect",
+            t("integration_connecting"),
+            ButtonTheme::Outline,
+            "",
+            false,
+        ));
+    } else if connected {
+        actions.push(action(
+            "disconnect",
+            t("integration_disconnect"),
+            ButtonTheme::Danger,
+            "",
+            true,
+        ));
+    } else {
+        actions.push(action(
+            "connect",
+            t("integration_connect"),
+            ButtonTheme::Primary,
+            "link",
+            true,
+        ));
+    }
+    Card {
+        id: "google_drive",
+        title: t("google_drive"),
+        status,
+        tone,
+        loading: connecting,
+        actions,
+        description: if connected {
+            Some(t("google_drive_connected_description"))
+        } else if google_drive_configured() {
+            Some(t("google_drive_description"))
+        } else {
+            Some(t("google_drive_not_configured"))
+        },
+        profile: None,
+        messages: Vec::new(),
+        hint: None,
+        note: if google_drive_configured() {
+            Some((t("google_drive_note"), "google-drive"))
+        } else {
+            None
+        },
+        plain: None,
+        progress: None,
+    }
+}
 
 #[path = "integrations_steam.rs"]
 mod steam;
@@ -57,6 +217,7 @@ pub struct Integrations {
     ra: Ra,
     steam: steam::Steam,
     epic: epic::Epic,
+    google_drive: GoogleDrive,
     started: Instant,
     /// the emulator note's width (its question icon follows the text)
     note_width: Rc<Cell<f32>>,
@@ -73,6 +234,13 @@ pub fn install(cx: &mut App) {
         ra: Ra::default(),
         steam: steam::Steam::default(),
         epic: epic::Epic::default(),
+        google_drive: GoogleDrive {
+            connected: crate::app::core()
+                .db
+                .get::<String>("googleDriveAccessToken")
+                .is_some(),
+            connecting: false,
+        },
         started: Instant::now(),
         note_width: Rc::new(Cell::new(0.0)),
         mock: std::env::var("HYDRA_DEV_RA_STATUS")
@@ -572,6 +740,15 @@ fn card_action(card: &'static str, action: &str, cx: &mut App) {
         "retroachievements" => ra_action(action, cx),
         "steam" => steam::on_action(action, cx),
         "epic" => epic::on_action(action, cx),
+        "google_drive" => google_drive_action(action, cx),
+        _ => {}
+    }
+}
+
+fn google_drive_action(action: &str, cx: &mut App) {
+    match action {
+        "connect" => google_drive_connect(cx),
+        "disconnect" => google_drive_disconnect(cx),
         _ => {}
     }
 }
@@ -1018,10 +1195,14 @@ impl SettingsPage {
                         steam::card(s, signed_in),
                         epic::card(s, signed_in),
                         ra_card(s, signed_in),
+                        google_drive_card(s),
                     ],
                     s.started,
                     s.note_width.clone(),
-                    s.ra.loading || steam::animating(s, signed_in) || epic::animating(s),
+                    s.ra.loading
+                        || steam::animating(s, signed_in)
+                        || epic::animating(s)
+                        || s.google_drive.connecting,
                 )
             }
             None => (Vec::new(), now, Rc::default(), false),

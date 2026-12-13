@@ -1,0 +1,20 @@
+[package]
+name = "hydra-google-drive"
+description = "Google Drive OAuth and Drive API v3 client for the Odysseus fork"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+# OAuth 2.0 device authorization grant and Drive API v3 calls
+reqwest = { workspace = true, features = ["multipart", "form", "query"] }
+serde.workspace = true
+serde_json.workspace = true
+# Token storage in Hydra's LevelDB
+hydra-db = { path = "../hydra-db" }
+# async runtime (matches hydra-cloud-save)
+tokio.workspace = true
+chrono.workspace = true
+thiserror = "1"
+url = "2"
